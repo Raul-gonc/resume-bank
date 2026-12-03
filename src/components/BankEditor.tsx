@@ -10,6 +10,7 @@ import {
   Sparkles,
   Target,
   Trash2,
+  Upload,
   User,
   X,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ interface Props {
   activeTab: BankTab;
   onChangeTab: (tab: BankTab) => void;
   onUpdateBank: (updater: (b: MasterBank) => MasterBank) => void;
+  onOpenImport: () => void;
 }
 
 interface BilingualFieldProps {
@@ -122,6 +124,7 @@ export const BankEditor: React.FC<Props> = ({
   activeTab,
   onChangeTab,
   onUpdateBank,
+  onOpenImport,
 }) => {
   const t = UI_STRINGS[uiLang];
   const [showPt, setShowPt] = useState(true);
@@ -201,18 +204,28 @@ export const BankEditor: React.FC<Props> = ({
       {/* Intro & Bilingual Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5 bg-white rounded-xl border border-slate-200 px-4 py-3">
         <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">{t.bankHint}</p>
-        <button
-          type="button"
-          onClick={() => setShowPt((v) => !v)}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-            showPt
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-          }`}
-        >
-          <Languages className="w-3.5 h-3.5" />
-          {showPt ? 'EN + PT-BR' : 'EN only'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenImport}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            {t.importLinkedinPdf}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPt((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+              showPt
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            <Languages className="w-3.5 h-3.5" />
+            {showPt ? 'EN + PT-BR' : 'EN only'}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[230px_1fr] gap-5 items-start">

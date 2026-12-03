@@ -31,6 +31,8 @@ import { BuilderPanel } from './components/BuilderPanel';
 import { BankEditor, BankTab } from './components/BankEditor';
 import { LatexPreview } from './components/LatexPreview';
 import { LatexCodeView } from './components/LatexCodeView';
+import { ImportModal } from './components/ImportModal';
+import { applyImportToState, ImportSelection, ParsedImportData } from './utils/cvImporter';
 
 const STORAGE_KEY = 'cv-maker-state-v1';
 
@@ -55,6 +57,7 @@ export function App() {
   const [bankTab, setBankTab] = useState<BankTab>('experience');
   const [rightTab, setRightTab] = useState<'preview' | 'tex' | 'cls'>('preview');
   const [mobilePane, setMobilePane] = useState<'controls' | 'preview'>('controls');
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -282,6 +285,36 @@ export function App() {
     setMainMode('bank');
   };
 
+  const handleConfirmImport = (parsed: ParsedImportData, selection: ImportSelection) => {
+    setState((prev) => {
+      const { nextBank, newVariant } = applyImportToState(prev.bank, parsed, selection);
+      if (selection.mode === 'replace' && newVariant) {
+        return {
+          ...prev,
+          bank: nextBank,
+          variants: [newVariant],
+          activeVariantId: newVariant.id,
+        };
+      }
+      if (newVariant) {
+        return {
+          ...prev,
+          bank: nextBank,
+          variants: [...prev.variants, newVariant],
+          activeVariantId: newVariant.id,
+        };
+      }
+      return {
+        ...prev,
+        bank: nextBank,
+      };
+    });
+    setImportModalOpen(false);
+    setMainMode('builder');
+    setRightTab('preview');
+    showToast(t.importCompleted);
+  };
+
   return (
     <div className="h-screen flex flex-col bg-slate-50 overflow-hidden print:h-auto print:overflow-visible">
       {/* TOP BAR */}
@@ -415,6 +448,15 @@ export function App() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">{t.importLinkedinPdf}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handlePrintPdf}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
           >
@@ -518,6 +560,7 @@ export function App() {
             activeTab={bankTab}
             onChangeTab={setBankTab}
             onUpdateBank={updateBank}
+            onOpenImport={() => setImportModalOpen(true)}
           />
         </main>
       ) : (
@@ -633,6 +676,14 @@ export function App() {
           </div>
         </main>
       )}
+
+      {/* LinkedIn / PDF / LaTeX Import Modal */}
+      <ImportModal
+        open={importModalOpen}
+        uiLang={state.uiLang}
+        onClose={() => setImportModalOpen(false)}
+        onConfirmImport={handleConfirmImport}
+      />
     </div>
   );
 }

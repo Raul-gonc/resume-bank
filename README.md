@@ -3,8 +3,9 @@
 A clean, modular resume builder powered by the **FAANGPath `resume.cls` LaTeX template**, focused on **English** with full **PT-BR** support.
 
 ## Core Idea
-1. **Master Bank (`Banco de Dados`)**: Register all your career points once — contact info, multiple objective presets, educations, tech stack categories, companies with 10+ activity bullets (with optional tags), projects, extra-curriculars, and leadership — with optional English & PT-BR versions.
-2. **Build Resume (`Montar Currículo`)**: Create multiple tailored CV versions (e.g., *Full-Stack Engineer EN*, *Frontend Sênior PT-BR*) and cherry-pick:
+1. **Import from LinkedIn Profile PDF or Base CV**: Drop your LinkedIn Profile PDF (*Profile → Resources / More → Save to PDF*), any Resume PDF, LaTeX `.tex`, or pasted text — parsed 100% locally in the browser with an interactive review checklist before importing (supports both **EN** and **PT-BR**).
+2. **Master Bank (`Banco de Dados`)**: Register all your career points once — contact info, multiple objective presets, educations, tech stack categories, companies with 10+ activity bullets (with optional tags), projects, extra-curriculars, and leadership — with optional English & PT-BR versions.
+3. **Build Resume (`Montar Currículo`)**: Create multiple tailored CV versions (e.g., *Full-Stack Engineer EN*, *Frontend Sênior PT-BR*) and cherry-pick:
    - Exact bullet points per company (e.g., pick 3 of 10 activities, filter by `#tag`, and reorder).
    - Individual skills/tech stack chips in one click (plus quick-add inline).
    - Saved Objective presets or a custom per-CV objective override.
