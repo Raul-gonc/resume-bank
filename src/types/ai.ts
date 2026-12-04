@@ -105,11 +105,13 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   temperature: 0.1,
 };
 
-const AI_STORAGE_KEY = 'cv-maker-ai-config-v1';
+const AI_STORAGE_KEY = 'resume-bank-ai-config-v1';
+const LEGACY_AI_STORAGE_KEY = 'cv-maker-ai-config-v1';
 
 export function loadAiConfig(): AiConfig {
   try {
-    const raw = localStorage.getItem(AI_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(AI_STORAGE_KEY) || localStorage.getItem(LEGACY_AI_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AiConfig>;
       if (parsed && parsed.provider && parsed.provider in AI_PROVIDER_PRESETS) {

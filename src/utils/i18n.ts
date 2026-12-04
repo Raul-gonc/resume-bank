@@ -36,7 +36,7 @@ export const COURSEWORK_LABEL: Record<Lang, string> = {
 
 export const UI_STRINGS = {
   en: {
-    appTitle: 'CV Maker',
+    appTitle: 'Resume Bank',
     appSubtitle: 'Modular LaTeX Resume Studio',
     tabBuilder: 'Build Resume',
     tabBank: 'Master Bank',
@@ -147,7 +147,7 @@ export const UI_STRINGS = {
     overleafTip: 'Tip: Download the .zip bundle and upload it to Overleaf (New Project → Upload Project) so both main.tex and resume.cls compile cleanly.',
   },
   pt: {
-    appTitle: 'CV Maker',
+    appTitle: 'Resume Bank',
     appSubtitle: 'Estúdio Modular de Currículo LaTeX',
     tabBuilder: 'Montar Currículo',
     tabBank: 'Banco de Dados',

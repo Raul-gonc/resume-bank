@@ -332,7 +332,7 @@ export async function callAiCompletion(
     }
     if (config.provider === 'openrouter') {
       headers['HTTP-Referer'] = window.location.origin;
-      headers['X-Title'] = 'CV Maker';
+      headers['X-Title'] = 'Resume Bank';
     }
 
     const payload: Record<string, unknown> = {

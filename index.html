@@ -3,11 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CV Maker — Modular LaTeX Resume Builder</title>
+    <title>Resume Bank — Modular LaTeX Resume Builder</title>
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('cv-maker-theme');
+          var saved =
+            localStorage.getItem('resume-bank-theme') ||
+            localStorage.getItem('cv-maker-theme');
           var prefersDark =
             window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (saved === 'dark' || (!saved && prefersDark)) {

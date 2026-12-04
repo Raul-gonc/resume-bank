@@ -17,7 +17,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('[CV Maker] Render error caught by ErrorBoundary:', error, info);
+    console.error('[Resume Bank] Render error caught by ErrorBoundary:', error, info);
   }
 
   render() {

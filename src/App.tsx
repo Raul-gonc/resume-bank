@@ -48,7 +48,8 @@ import { AiTailorModal } from './components/AiTailorModal';
 import { applyImportToState, ImportSelection, ParsedImportData } from './utils/cvImporter';
 import { AiTailorRecommendation } from './utils/aiPrompts';
 
-const STORAGE_KEY = 'cv-maker-state-v1';
+const STORAGE_KEY = 'resume-bank-state-v1';
+const LEGACY_STORAGE_KEY = 'cv-maker-state-v1';
 
 function normalizeVariant(v: Partial<ResumeVariant>): ResumeVariant {
   return {
@@ -98,7 +99,8 @@ function normalizeVariant(v: Partial<ResumeVariant>): ResumeVariant {
 
 function loadInitialState(): AppState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw =
+      localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppState;
       if (parsed && parsed.bank && Array.isArray(parsed.variants) && parsed.variants.length > 0) {
@@ -145,7 +147,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
     try {
-      localStorage.setItem('cv-maker-theme', darkMode ? 'dark' : 'light');
+      localStorage.setItem('resume-bank-theme', darkMode ? 'dark' : 'light');
     } catch {
       // Ignore storage errors
     }
@@ -300,7 +302,7 @@ export function App() {
 
   const handleExportJson = () => {
     downloadTextFile(
-      `cv-maker-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      `resume-bank-backup-${new Date().toISOString().slice(0, 10)}.json`,
       JSON.stringify(state, null, 2),
       'application/json'
     );

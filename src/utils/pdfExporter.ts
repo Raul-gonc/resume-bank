@@ -112,7 +112,7 @@ export function buildResumePdf(bank: MasterBank, variant: ResumeVariant): jsPDF 
   doc.setProperties({
     title: `${bank.contact.name || 'Resume'} - ${variant.name}`,
     author: bank.contact.name || '',
-    creator: 'CV Maker',
+    creator: 'Resume Bank',
   });
 
   const BODY_SIZE = 10.4;
