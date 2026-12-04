@@ -10,12 +10,14 @@ import {
   FileCode2,
   FileText,
   Globe,
+  Moon,
   MoreVertical,
   Pencil,
   Plus,
   Printer,
   RotateCcw,
   SlidersHorizontal,
+  Sun,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -128,10 +130,26 @@ export function App() {
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [aiTailorOpen, setAiTailorOpen] = useState(false);
   const [aiConfig, setAiConfig] = useState<AiConfig>(loadAiConfig);
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof document !== 'undefined') {
+      return document.documentElement.classList.contains('dark');
+    }
+    return false;
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // Sync dark mode class & localStorage
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem('cv-maker-theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [darkMode]);
 
   // Auto-save to localStorage
   useEffect(() => {
@@ -630,6 +648,29 @@ export function App() {
             <span className="hidden sm:inline">{t.downloadZip}</span>
           </button>
 
+          {/* Dark / Light Theme Toggle */}
+          <button
+            type="button"
+            onClick={() => setDarkMode((d) => !d)}
+            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+            title={
+              darkMode
+                ? state.uiLang === 'pt'
+                  ? 'Mudar para modo claro'
+                  : 'Switch to light mode'
+                : state.uiLang === 'pt'
+                ? 'Mudar para modo escuro'
+                : 'Switch to dark mode'
+            }
+            aria-label="Toggle dark mode"
+          >
+            {darkMode ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-slate-500" />
+            )}
+          </button>
+
           {/* UI Language Toggle */}
           <button
             type="button"
@@ -715,7 +756,7 @@ export function App() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="no-print fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg">
+        <div className="no-print fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 dark:border dark:border-slate-700 text-white text-xs font-medium shadow-lg">
           {toast}
         </div>
       )}
