@@ -12,6 +12,7 @@ import {
   Settings2,
   Tag,
   Check,
+  Wand2,
 } from 'lucide-react';
 import { Lang, MasterBank, ResumeVariant, SectionKey } from '../types/cv';
 import { pickText, UI_STRINGS } from '../utils/i18n';
@@ -24,6 +25,7 @@ interface Props {
   onUpdateVariant: (updater: (v: ResumeVariant) => ResumeVariant) => void;
   onUpdateBank: (updater: (b: MasterBank) => MasterBank) => void;
   onOpenBankSection: (section: string) => void;
+  onOpenAiTailor: () => void;
 }
 
 export const BuilderPanel: React.FC<Props> = ({
@@ -33,6 +35,7 @@ export const BuilderPanel: React.FC<Props> = ({
   onUpdateVariant,
   onUpdateBank,
   onOpenBankSection,
+  onOpenAiTailor,
 }) => {
   const t = UI_STRINGS[uiLang];
   const docLang = variant.language;
@@ -372,13 +375,14 @@ export const BuilderPanel: React.FC<Props> = ({
               <div className="flex gap-2">
                 <select
                   value={variant.selectedObjectiveId || ''}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const val = e.target.value || null;
                     onUpdateVariant((v) => ({
                       ...v,
-                      selectedObjectiveId: e.target.value || null,
+                      selectedObjectiveId: val,
                       updatedAt: new Date().toISOString(),
-                    }))
-                  }
+                    }));
+                  }}
                   className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none"
                 >
                   <option value="">— {t.none} —</option>
@@ -434,13 +438,14 @@ export const BuilderPanel: React.FC<Props> = ({
               <textarea
                 rows={3}
                 value={variant.customObjective}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const val = e.target.value;
                   onUpdateVariant((v) => ({
                     ...v,
-                    customObjective: e.target.value,
+                    customObjective: val,
                     updatedAt: new Date().toISOString(),
-                  }))
-                }
+                  }));
+                }}
                 placeholder={presetText || t.objectiveOverrideHint}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
               />
@@ -1065,7 +1070,17 @@ export const BuilderPanel: React.FC<Props> = ({
 
   return (
     <div className="p-4 space-y-3">
-      <p className="text-xs text-slate-500 leading-relaxed">{t.builderHint}</p>
+      <div className="flex items-start justify-between gap-2.5">
+        <p className="text-xs text-slate-500 leading-relaxed flex-1">{t.builderHint}</p>
+        <button
+          type="button"
+          onClick={onOpenAiTailor}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-xs transition shrink-0"
+        >
+          <Wand2 className="w-3.5 h-3.5" />
+          {uiLang === 'pt' ? 'Adaptar p/ Vaga' : 'AI Tailor'}
+        </button>
+      </div>
 
       {/* Header & Contact Options Card */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">

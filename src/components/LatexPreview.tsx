@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MasterBank, ResumeVariant, SectionKey } from '../types/cv';
 import { COURSEWORK_LABEL, DEFAULT_SECTION_TITLES, pickText, UI_STRINGS } from '../utils/i18n';
 import { RichTextPreview } from './RichTextPreview';
-import { AlertTriangle, CheckCircle2, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { downloadResumePdf } from '../utils/pdfExporter';
 
 interface Props {
   bank: MasterBank;
@@ -55,7 +56,7 @@ export const LatexPreview: React.FC<Props> = ({ bank, variant, uiLang }) => {
   const scale = zoomMode === 'fit' ? fitScale : zoomMode;
 
   const addr1Parts: React.ReactNode[] = [];
-  if (variant.showPhone && bank.contact.phone.trim()) {
+  if (variant.showPhone && (bank.contact.phone || '').trim()) {
     addr1Parts.push(<span key="phone">{bank.contact.phone.trim()}</span>);
   }
   const loc = pickText(bank.contact.location, lang);
@@ -64,14 +65,14 @@ export const LatexPreview: React.FC<Props> = ({ bank, variant, uiLang }) => {
   }
 
   const addr2Parts: React.ReactNode[] = [];
-  if (bank.contact.email.trim()) {
+  if ((bank.contact.email || '').trim()) {
     addr2Parts.push(
       <a key="email" href={`mailto:${bank.contact.email.trim()}`} className="latex-link">
         {bank.contact.email.trim()}
       </a>
     );
   }
-  if (variant.showLinkedin && bank.contact.linkedinUrl.trim()) {
+  if (variant.showLinkedin && (bank.contact.linkedinUrl || '').trim()) {
     addr2Parts.push(
       <a
         key="linkedin"
@@ -80,11 +81,11 @@ export const LatexPreview: React.FC<Props> = ({ bank, variant, uiLang }) => {
         rel="noopener noreferrer"
         className="latex-link"
       >
-        {bank.contact.linkedinDisplay.trim() || bank.contact.linkedinUrl.trim()}
+        {(bank.contact.linkedinDisplay || '').trim() || bank.contact.linkedinUrl.trim()}
       </a>
     );
   }
-  if (variant.showWebsite && bank.contact.websiteUrl.trim()) {
+  if (variant.showWebsite && (bank.contact.websiteUrl || '').trim()) {
     addr2Parts.push(
       <a
         key="web"
@@ -93,7 +94,7 @@ export const LatexPreview: React.FC<Props> = ({ bank, variant, uiLang }) => {
         rel="noopener noreferrer"
         className="latex-link"
       >
-        {bank.contact.websiteDisplay.trim() || bank.contact.websiteUrl.trim()}
+        {(bank.contact.websiteDisplay || '').trim() || bank.contact.websiteUrl.trim()}
       </a>
     );
   }
@@ -342,7 +343,17 @@ export const LatexPreview: React.FC<Props> = ({ bank, variant, uiLang }) => {
           )}
         </div>
 
-        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => downloadResumePdf(bank, variant)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition"
+          >
+            <Download className="w-3.5 h-3.5" />
+            {t.savePdf}
+          </button>
+
+          <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
           <button
             type="button"
             onClick={() => setZoomMode(Math.max(0.5, Number((scale - 0.1).toFixed(2))))}
@@ -377,6 +388,7 @@ export const LatexPreview: React.FC<Props> = ({ bank, variant, uiLang }) => {
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
+        </div>
         </div>
       </div>
 

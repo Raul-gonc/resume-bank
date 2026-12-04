@@ -212,7 +212,7 @@ export function generateLatex(bank: MasterBank, variant: ResumeVariant): string 
 
   // Address line 1: Phone \\ Location
   const addr1Parts: string[] = [];
-  if (variant.showPhone && bank.contact.phone.trim()) {
+  if (variant.showPhone && (bank.contact.phone || '').trim()) {
     addr1Parts.push(escapeLatex(bank.contact.phone.trim()));
   }
   const loc = pickText(bank.contact.location, lang);
@@ -225,18 +225,18 @@ export function generateLatex(bank: MasterBank, variant: ResumeVariant): string 
 
   // Address line 2: Email \\ LinkedIn \\ Website
   const addr2Parts: string[] = [];
-  if (bank.contact.email.trim()) {
+  if ((bank.contact.email || '').trim()) {
     const email = bank.contact.email.trim();
     addr2Parts.push(`\\href{mailto:${email}}{${escapeLatex(email)}}`);
   }
-  if (variant.showLinkedin && bank.contact.linkedinUrl.trim()) {
+  if (variant.showLinkedin && (bank.contact.linkedinUrl || '').trim()) {
     const url = normalizeUrl(bank.contact.linkedinUrl);
-    const display = bank.contact.linkedinDisplay.trim() || bank.contact.linkedinUrl.trim();
+    const display = (bank.contact.linkedinDisplay || '').trim() || bank.contact.linkedinUrl.trim();
     addr2Parts.push(`\\href{${url}}{${escapeLatex(display)}}`);
   }
-  if (variant.showWebsite && bank.contact.websiteUrl.trim()) {
+  if (variant.showWebsite && (bank.contact.websiteUrl || '').trim()) {
     const url = normalizeUrl(bank.contact.websiteUrl);
-    const display = bank.contact.websiteDisplay.trim() || bank.contact.websiteUrl.trim();
+    const display = (bank.contact.websiteDisplay || '').trim() || bank.contact.websiteUrl.trim();
     addr2Parts.push(`\\href{${url}}{${escapeLatex(display)}}`);
   }
   if (addr2Parts.length > 0) {

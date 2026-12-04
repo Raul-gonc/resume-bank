@@ -41,6 +41,12 @@ export interface ParsedExperience {
   period: string;
   location: string;
   bullets: string[];
+  bulletTags?: string[][];
+  // Optional secondary-language translations populated by AI extraction
+  altRole?: string;
+  altPeriod?: string;
+  altLocation?: string;
+  altBullets?: string[];
 }
 
 export interface ParsedEducation {
@@ -48,6 +54,9 @@ export interface ParsedEducation {
   institution: string;
   period: string;
   coursework: string;
+  altDegree?: string;
+  altPeriod?: string;
+  altCoursework?: string;
 }
 
 export interface ParsedProject {
@@ -55,19 +64,24 @@ export interface ParsedProject {
   description: string;
   linkUrl?: string;
   linkLabel?: string;
+  altTitle?: string;
+  altDescription?: string;
 }
 
 export interface ParsedImportData {
-  sourceKind: 'linkedin-pdf' | 'general-pdf' | 'latex' | 'text';
+  sourceKind: 'linkedin-pdf' | 'general-pdf' | 'latex' | 'text' | 'ai-json';
   detectedLang: Lang;
+  hasAltLang?: boolean;
   contact: ParsedContact;
-  objectives: { label: string; text: string }[];
+  objectives: { label: string; text: string; altText?: string }[];
   skillGroups: ParsedSkillGroup[];
   experiences: ParsedExperience[];
   educations: ParsedEducation[];
   projects: ParsedProject[];
   extraCurriculars: string[];
+  altExtraCurriculars?: string[];
   leadership: string[];
+  altLeadership?: string[];
   rawTextPreview: string;
 }
 
@@ -251,6 +265,15 @@ function buildLinesFromItems(items: RawPdfItem[]): TextLine[] {
     }
   }
   return lines;
+}
+
+/**
+ * Extracts clean, layout-aware raw text from a PDF file (reusing LinkedIn 2-column detection
+ * so sidebar & main column don't get jumbled when sent to an LLM!).
+ */
+export async function extractRawTextFromPdfFile(file: File): Promise<string> {
+  const parsed = await parsePdfFile(file);
+  return parsed.rawTextPreview;
 }
 
 export async function parsePdfFile(file: File): Promise<ParsedImportData> {
@@ -1482,8 +1505,9 @@ export function parseLatexResume(tex: string): ParsedImportData {
 // MERGE / REPLACE INTO MASTER BANK + CREATE VARIANT
 // ============================================================================
 
-function makeBilingual(text: string, lang: Lang): BilingualText {
-  return lang === 'en' ? { en: text, pt: '' } : { en: '', pt: text };
+function makeBilingual(text: string, lang: Lang, altText?: string): BilingualText {
+  const cleanAlt = altText?.trim() || '';
+  return lang === 'en' ? { en: text, pt: cleanAlt } : { en: cleanAlt, pt: text };
 }
 
 export function applyImportToState(
@@ -1532,7 +1556,7 @@ export function applyImportToState(
     nextBank.objectives.push({
       id,
       label: obj.label,
-      text: makeBilingual(obj.text, lang),
+      text: makeBilingual(obj.text, lang, obj.altText),
     });
     if (!primaryObjectiveId) primaryObjectiveId = id;
   });
@@ -1582,21 +1606,25 @@ export function applyImportToState(
     if (!(eIdx in sel.selectedExperiences)) return;
     const chosenBulletIndices = sel.selectedExperiences[eIdx] || [];
     const bullets = chosenBulletIndices
-      .map((bi) => exp.bullets[bi])
-      .filter(Boolean)
-      .map((txt) => ({
+      .map((bi) => ({
+        txt: exp.bullets[bi],
+        altTxt: exp.altBullets?.[bi],
+        tags: exp.bulletTags?.[bi] || [],
+      }))
+      .filter((item) => Boolean(item.txt))
+      .map((item) => ({
         id: uid('b'),
-        text: makeBilingual(txt, lang),
-        tags: [],
+        text: makeBilingual(item.txt, lang, item.altTxt),
+        tags: item.tags,
       }));
 
     const expId = uid('exp');
     nextBank.experiences.push({
       id: expId,
-      role: makeBilingual(exp.role, lang),
+      role: makeBilingual(exp.role, lang, exp.altRole),
       company: exp.company,
-      period: makeBilingual(exp.period, lang),
-      location: makeBilingual(exp.location, lang),
+      period: makeBilingual(exp.period, lang, exp.altPeriod),
+      location: makeBilingual(exp.location, lang, exp.altLocation),
       bullets,
     });
 
@@ -1614,10 +1642,10 @@ export function applyImportToState(
     const id = uid('edu');
     nextBank.educations.push({
       id,
-      degree: makeBilingual(ed.degree, lang),
+      degree: makeBilingual(ed.degree, lang, ed.altDegree),
       institution: ed.institution,
-      period: makeBilingual(ed.period, lang),
-      coursework: makeBilingual(ed.coursework, lang),
+      period: makeBilingual(ed.period, lang, ed.altPeriod),
+      coursework: makeBilingual(ed.coursework, lang, ed.altCoursework),
     });
     variantEducationIds.push(id);
     if (ed.coursework) variantCourseworkIds.push(id);
@@ -1630,8 +1658,8 @@ export function applyImportToState(
     const id = uid('proj');
     nextBank.projects.push({
       id,
-      title: makeBilingual(p.title, lang),
-      description: makeBilingual(p.description, lang),
+      title: makeBilingual(p.title, lang, p.altTitle),
+      description: makeBilingual(p.description, lang, p.altDescription),
       linkUrl: p.linkUrl || '',
       linkLabel: p.linkLabel ? makeBilingual(p.linkLabel, lang) : { en: '', pt: '' },
     });
@@ -1645,7 +1673,7 @@ export function applyImportToState(
     const id = uid('ext');
     nextBank.extraCurriculars.push({
       id,
-      text: makeBilingual(txt, lang),
+      text: makeBilingual(txt, lang, parsed.altExtraCurriculars?.[idx]),
     });
     variantExtraIds.push(id);
   });
@@ -1657,7 +1685,7 @@ export function applyImportToState(
     const id = uid('lead');
     nextBank.leadership.push({
       id,
-      text: makeBilingual(txt, lang),
+      text: makeBilingual(txt, lang, parsed.altLeadership?.[idx]),
     });
     variantLeadershipIds.push(id);
   });

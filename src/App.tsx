@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bot,
   Code,
   CopyPlus,
   Database,
@@ -20,6 +21,13 @@ import {
 } from 'lucide-react';
 import { AppState, MasterBank, ResumeVariant } from './types/cv';
 import {
+  AI_PROVIDER_PRESETS,
+  AiConfig,
+  isAiConfigured,
+  loadAiConfig,
+  saveAiConfig,
+} from './types/ai';
+import {
   createEmptyBank,
   createInitialAppState,
   DEFAULT_SECTION_ORDER,
@@ -27,14 +35,64 @@ import {
 import { generateLatex } from './utils/latexGenerator';
 import { UI_STRINGS } from './utils/i18n';
 import { downloadLatexBundleZip, downloadTextFile, uid } from './utils/id';
+import { downloadResumePdf } from './utils/pdfExporter';
 import { BuilderPanel } from './components/BuilderPanel';
 import { BankEditor, BankTab } from './components/BankEditor';
 import { LatexPreview } from './components/LatexPreview';
 import { LatexCodeView } from './components/LatexCodeView';
 import { ImportModal } from './components/ImportModal';
+import { AiSettingsModal } from './components/AiSettingsModal';
+import { AiTailorModal } from './components/AiTailorModal';
 import { applyImportToState, ImportSelection, ParsedImportData } from './utils/cvImporter';
+import { AiTailorRecommendation } from './utils/aiPrompts';
 
 const STORAGE_KEY = 'cv-maker-state-v1';
+
+function normalizeVariant(v: Partial<ResumeVariant>): ResumeVariant {
+  return {
+    id: v.id || uid('cv'),
+    name: v.name || 'Untitled CV',
+    language: v.language === 'pt' ? 'pt' : 'en',
+    updatedAt: v.updatedAt || new Date().toISOString(),
+    sectionOrder:
+      Array.isArray(v.sectionOrder) && v.sectionOrder.length > 0
+        ? v.sectionOrder
+        : [...DEFAULT_SECTION_ORDER],
+    visibleSections: {
+      objective: v.visibleSections?.objective ?? true,
+      education: v.visibleSections?.education ?? true,
+      skills: v.visibleSections?.skills ?? true,
+      experience: v.visibleSections?.experience ?? true,
+      projects: v.visibleSections?.projects ?? true,
+      extraCurricular: v.visibleSections?.extraCurricular ?? false,
+      leadership: v.visibleSections?.leadership ?? false,
+    },
+    showPhone: v.showPhone ?? true,
+    showLinkedin: v.showLinkedin ?? true,
+    showWebsite: v.showWebsite ?? true,
+    selectedObjectiveId: v.selectedObjectiveId ?? null,
+    customObjective: typeof v.customObjective === 'string' ? v.customObjective : '',
+    selectedEducationIds: Array.isArray(v.selectedEducationIds) ? v.selectedEducationIds : [],
+    showCourseworkIds: Array.isArray(v.showCourseworkIds) ? v.showCourseworkIds : [],
+    selectedSkills: Array.isArray(v.selectedSkills)
+      ? v.selectedSkills.map((s) => ({
+          categoryId: s.categoryId,
+          skillIds: Array.isArray(s.skillIds) ? s.skillIds : [],
+        }))
+      : [],
+    selectedExperiences: Array.isArray(v.selectedExperiences)
+      ? v.selectedExperiences.map((e) => ({
+          experienceId: e.experienceId,
+          bulletIds: Array.isArray(e.bulletIds) ? e.bulletIds : [],
+        }))
+      : [],
+    selectedProjectIds: Array.isArray(v.selectedProjectIds) ? v.selectedProjectIds : [],
+    selectedExtraCurricularIds: Array.isArray(v.selectedExtraCurricularIds)
+      ? v.selectedExtraCurricularIds
+      : [],
+    selectedLeadershipIds: Array.isArray(v.selectedLeadershipIds) ? v.selectedLeadershipIds : [],
+  };
+}
 
 function loadInitialState(): AppState {
   try {
@@ -42,7 +100,16 @@ function loadInitialState(): AppState {
     if (raw) {
       const parsed = JSON.parse(raw) as AppState;
       if (parsed && parsed.bank && Array.isArray(parsed.variants) && parsed.variants.length > 0) {
-        return parsed;
+        const variants = parsed.variants.map(normalizeVariant);
+        const activeId = variants.some((v) => v.id === parsed.activeVariantId)
+          ? parsed.activeVariantId
+          : variants[0].id;
+        return {
+          ...parsed,
+          uiLang: parsed.uiLang === 'pt' ? 'pt' : 'en',
+          variants,
+          activeVariantId: activeId,
+        };
       }
     }
   } catch {
@@ -58,6 +125,9 @@ export function App() {
   const [rightTab, setRightTab] = useState<'preview' | 'tex' | 'cls'>('preview');
   const [mobilePane, setMobilePane] = useState<'controls' | 'preview'>('controls');
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [aiTailorOpen, setAiTailorOpen] = useState(false);
+  const [aiConfig, setAiConfig] = useState<AiConfig>(loadAiConfig);
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,9 +161,9 @@ export function App() {
   const t = UI_STRINGS[state.uiLang];
 
   const activeVariant: ResumeVariant = useMemo(() => {
-    return (
-      state.variants.find((v) => v.id === state.activeVariantId) || state.variants[0]
-    );
+    const found =
+      state.variants.find((v) => v.id === state.activeVariantId) || state.variants[0];
+    return normalizeVariant(found);
   }, [state.variants, state.activeVariantId]);
 
   const generatedTex = useMemo(
@@ -106,12 +176,15 @@ export function App() {
   };
 
   const updateActiveVariant = (updater: (v: ResumeVariant) => ResumeVariant) => {
-    setState((prev) => ({
-      ...prev,
-      variants: prev.variants.map((v) =>
-        v.id === activeVariant.id ? updater(v) : v
-      ),
-    }));
+    setState((prev) => {
+      const targetId = prev.variants.some((v) => v.id === prev.activeVariantId)
+        ? prev.activeVariantId
+        : prev.variants[0]?.id;
+      return {
+        ...prev,
+        variants: prev.variants.map((v) => (v.id === targetId ? updater(v) : v)),
+      };
+    });
   };
 
   const handleNewCv = () => {
@@ -190,6 +263,11 @@ export function App() {
         activeVariantId: remaining[0].id,
       };
     });
+  };
+
+  const handleDownloadPdf = () => {
+    downloadResumePdf(state.bank, activeVariant);
+    showToast(t.pdfSaved);
   };
 
   const handlePrintPdf = () => {
@@ -315,6 +393,69 @@ export function App() {
     showToast(t.importCompleted);
   };
 
+  const handleSaveAiConfig = (next: AiConfig) => {
+    setAiConfig(next);
+    saveAiConfig(next);
+    showToast(
+      state.uiLang === 'pt'
+        ? 'Configuração de IA salva localmente!'
+        : 'AI configuration saved locally!'
+    );
+  };
+
+  const handleApplyTailorRecommendation = (
+    rec: AiTailorRecommendation,
+    asNewVariant: boolean
+  ) => {
+    const applyPatch = (base: ResumeVariant): ResumeVariant => ({
+      ...base,
+      updatedAt: new Date().toISOString(),
+      customObjective: rec.customObjective || base.customObjective,
+      visibleSections: {
+        ...base.visibleSections,
+        objective: Boolean(rec.customObjective || base.selectedObjectiveId),
+        experience: rec.selectedExperiences.length > 0 || base.visibleSections.experience,
+        skills: rec.selectedSkills.length > 0 || base.visibleSections.skills,
+        projects: rec.selectedProjectIds.length > 0,
+      },
+      selectedExperiences:
+        rec.selectedExperiences.length > 0 ? rec.selectedExperiences : base.selectedExperiences,
+      selectedSkills:
+        rec.selectedSkills.length > 0 ? rec.selectedSkills : base.selectedSkills,
+      selectedProjectIds:
+        rec.selectedProjectIds.length > 0 ? rec.selectedProjectIds : base.selectedProjectIds,
+    });
+
+    if (asNewVariant) {
+      const cloned: ResumeVariant = applyPatch({
+        ...(JSON.parse(JSON.stringify(activeVariant)) as ResumeVariant),
+        id: uid('cv'),
+        name: rec.suggestedName.trim() || `${activeVariant.name} (AI)`,
+      });
+      setState((prev) => ({
+        ...prev,
+        variants: [...prev.variants, cloned],
+        activeVariantId: cloned.id,
+      }));
+    } else {
+      updateActiveVariant(applyPatch);
+    }
+
+    setMainMode('builder');
+    setRightTab('preview');
+    showToast(
+      state.uiLang === 'pt'
+        ? 'Sugestões da IA aplicadas ao currículo!'
+        : 'AI tailored selections applied!'
+    );
+  };
+
+  const aiReady = isAiConfigured(aiConfig);
+  const aiShortLabel =
+    aiConfig.provider === 'custom'
+      ? 'Local'
+      : AI_PROVIDER_PRESETS[aiConfig.provider].name.split(' ')[0];
+
   return (
     <div className="h-screen flex flex-col bg-slate-50 overflow-hidden print:h-auto print:overflow-visible">
       {/* TOP BAR */}
@@ -364,9 +505,10 @@ export function App() {
           <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg p-1">
             <select
               value={activeVariant.id}
-              onChange={(e) =>
-                setState((prev) => ({ ...prev, activeVariantId: e.target.value }))
-              }
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setState((prev) => ({ ...prev, activeVariantId: nextId }));
+              }}
               className="bg-transparent text-xs font-semibold text-slate-800 pl-2 pr-1 py-1 focus:outline-none max-w-[200px]"
             >
               {state.variants.map((v) => (
@@ -448,6 +590,21 @@ export function App() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => setAiSettingsOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-semibold transition"
+            title={state.uiLang === 'pt' ? 'Configurar IA (BYOK / Local)' : 'Configure AI (BYOK / Local)'}
+          >
+            <Bot className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">{aiReady ? `AI · ${aiShortLabel}` : 'AI'}</span>
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                aiReady ? 'bg-emerald-500' : 'bg-amber-400'
+              }`}
+            />
+          </button>
+
+          <button
+            type="button"
             onClick={() => setImportModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition"
           >
@@ -457,11 +614,11 @@ export function App() {
 
           <button
             type="button"
-            onClick={handlePrintPdf}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+            onClick={handleDownloadPdf}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition"
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{t.printPdf}</span>
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{t.savePdf}</span>
           </button>
 
           <button
@@ -498,6 +655,18 @@ export function App() {
             </button>
             {menuOpen && (
               <div className="absolute right-0 mt-1.5 w-52 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-50 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handlePrintPdf();
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-400" />
+                  {t.printPdf}
+                </button>
+                <div className="my-1 border-t border-slate-100" />
                 <button
                   type="button"
                   onClick={handleExportJson}
@@ -598,12 +767,14 @@ export function App() {
             }`}
           >
             <BuilderPanel
+              key={activeVariant.id}
               bank={state.bank}
               variant={activeVariant}
               uiLang={state.uiLang}
               onUpdateVariant={updateActiveVariant}
               onUpdateBank={updateBank}
               onOpenBankSection={handleOpenBankSection}
+              onOpenAiTailor={() => setAiTailorOpen(true)}
             />
           </div>
 
@@ -660,12 +831,14 @@ export function App() {
             <div className="flex-1 overflow-hidden print-only-container">
               {rightTab === 'preview' ? (
                 <LatexPreview
+                  key={activeVariant.id}
                   bank={state.bank}
                   variant={activeVariant}
                   uiLang={state.uiLang}
                 />
               ) : (
                 <LatexCodeView
+                  key={`${activeVariant.id}-${rightTab}`}
                   texCode={generatedTex}
                   cvName={activeVariant.name}
                   mode={rightTab}
@@ -677,12 +850,35 @@ export function App() {
         </main>
       )}
 
-      {/* LinkedIn / PDF / LaTeX Import Modal */}
+      {/* LinkedIn / PDF / LaTeX / AI Import Modal */}
       <ImportModal
         open={importModalOpen}
         uiLang={state.uiLang}
+        aiConfig={aiConfig}
+        onOpenAiSettings={() => setAiSettingsOpen(true)}
         onClose={() => setImportModalOpen(false)}
         onConfirmImport={handleConfirmImport}
+      />
+
+      {/* AI Job Tailor Modal */}
+      <AiTailorModal
+        open={aiTailorOpen}
+        uiLang={state.uiLang}
+        bank={state.bank}
+        variant={activeVariant}
+        aiConfig={aiConfig}
+        onOpenAiSettings={() => setAiSettingsOpen(true)}
+        onClose={() => setAiTailorOpen(false)}
+        onApplyRecommendation={handleApplyTailorRecommendation}
+      />
+
+      {/* AI Provider Settings Modal (BYOK & Local URL) */}
+      <AiSettingsModal
+        open={aiSettingsOpen}
+        uiLang={state.uiLang}
+        config={aiConfig}
+        onClose={() => setAiSettingsOpen(false)}
+        onSave={handleSaveAiConfig}
       />
     </div>
   );
